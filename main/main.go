@@ -2,15 +2,22 @@ package main
 
 import (
 	"fmt"
-	"github.com/bwmarrin/discordgo"
 	"math/rand"
 	"os"
 	"os/signal"
 	"strings"
+
+	"github.com/bwmarrin/discordgo"
+	"github.com/joho/godotenv"
 )
 
 func main() {
+	err := godotenv.Load()
+	if err != nil {
+		fmt.Println(err)
+	}
 	token := os.Getenv("DISCORD_TOKEN")
+	fmt.Println(token)
 	discord, err := discordgo.New("Bot " + token)
 	if err != nil {
 		fmt.Printf("Error creating discord session, err: \n %s", err)
@@ -27,6 +34,7 @@ func main() {
 	signal.Notify(c, os.Interrupt)
 	<-c
 }
+
 func commandHandler(discord *discordgo.Session, m *discordgo.MessageCreate) {
 	user := m.Author
 	if user.Bot || user.ID == discord.State.User.ID {
@@ -72,5 +80,53 @@ func commandHandler(discord *discordgo.Session, m *discordgo.MessageCreate) {
 			}
 		}
 	}
+	if strings.Contains(content, "~forceConnect") {
+		fields := strings.Fields(content)
+		if len(fields) < 2 {
+			fmt.Printf("not enough arguments")
+		}
+		userToConnect := ExtractUserIDFromMention(fields[1])
+		channel, err := discord.State.Channel(m.ChannelID)
+		if err != nil {
+			fmt.Printf("Error getting channel: %s", err)
+		}
+		guild, err := discord.State.Guild(channel.GuildID)
+		if err != nil {
+			fmt.Printf("Error getting guild: %s", err)
+		}
+		var voiceChannel *discordgo.Channel
+		member, err := discord.GuildMember(guild.ID, userToConnect)
+		if err != nil {
+			fmt.Printf("Error getting member: %v", err)
+		}
+		err = discord.GuildMemberNickname(guild.ID, "@me", member.Nick)
+		if err != nil {
+			fmt.Printf("Error changing nickname: %v", err)
+		}
+		image, err := GetAvatarData(discord, member.User.AvatarURL("1024"))
+		if err != nil {
+			fmt.Printf("Error getting avatar url: %v", err)
+		}
 
+		_, err = discord.UserUpdate(discord.State.User.Username, image, "")
+		if err != nil {
+			fmt.Printf("Error changing avatar: %v", err)
+		}
+		for _, state := range guild.VoiceStates {
+			if state.UserID == user.ID {
+				voiceChannel, err = discord.State.Channel(state.ChannelID)
+				if err != nil {
+					fmt.Printf("Error getting channel: %s", err)
+				}
+				if voiceChannel.Type != discordgo.ChannelTypeGuildVoice {
+					fmt.Println("Channel is not voice chanel")
+				}
+				_, err = discord.ChannelVoiceJoin(guild.ID, state.ChannelID, true, true)
+				if err != nil {
+					fmt.Printf("Error joining voice: %v", err)
+				}
+			}
+		}
+
+	}
 }
