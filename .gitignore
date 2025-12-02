@@ -34,3 +34,4 @@ go.work.sum
 #
 # Configuration files for the bot
 *.conf.yaml
+/sounds/*

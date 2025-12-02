@@ -60,7 +60,10 @@ func TestReadAudioFromYaml(t *testing.T) {
 	}()
 
 	// 4. Execute the function under test.
-	result := ReadAudioFromYaml()
+	result, err := ReadAudioFromYaml()
+	if err != nil {
+		t.Errorf("err %v:", err)
+	}
 
 	expected := map[string]string{
 		"1290871209873": "value1",

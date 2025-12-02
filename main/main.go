@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"time"
 
 	"github.com/bwmarrin/discordgo"
 	"github.com/joho/godotenv"
@@ -80,7 +81,11 @@ func commandHandler(discord *discordgo.Session, m *discordgo.MessageCreate) {
 			}
 		}
 	}
-	if strings.Contains(content, "~forceConnect") {
+	if strings.Contains(content, "~forceConnect") || strings.Contains(content, "~fc") {
+		audioList, err := ReadAudioFromYaml()
+		if err != nil {
+			fmt.Printf("Error reading ReadAudioFromYaml: %s", err)
+		}
 		fields := strings.Fields(content)
 		if len(fields) < 2 {
 			fmt.Printf("not enough arguments")
@@ -121,9 +126,26 @@ func commandHandler(discord *discordgo.Session, m *discordgo.MessageCreate) {
 				if voiceChannel.Type != discordgo.ChannelTypeGuildVoice {
 					fmt.Println("Channel is not voice chanel")
 				}
-				_, err = discord.ChannelVoiceJoin(guild.ID, state.ChannelID, true, true)
+				vc, err := discord.ChannelVoiceJoin(guild.ID, state.ChannelID, false, false)
 				if err != nil {
 					fmt.Printf("Error joining voice: %v", err)
+				}
+				audioPath := audioList[member.User.ID]
+				buffer, err := LoadSound(audioPath)
+				if err != nil {
+					fmt.Println("error reading sound: ", err)
+					return
+				}
+				err = PlaySound(discord, vc, guild.ID, buffer)
+				if err != nil {
+					fmt.Println("error playing sound: ", err)
+					return
+				}
+				time.Sleep(5 * time.Second)
+				err = vc.Disconnect()
+				if err != nil {
+					fmt.Println("error disconnecting: ", err)
+					return
 				}
 			}
 		}
